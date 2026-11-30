@@ -26,7 +26,9 @@ A participant wears a head-mounted iPhone in an egocentric configuration and per
 
 The complete iOS application is **not** part of this post-processing repository.
 
-**EmbodiData app access:** **[TODO: add the official App Store, TestFlight, enterprise-distribution, or project download link used by AIRSEAI.]**
+**EmbodiData app access:** the capture app is distributed free of charge on the Apple App Store
+(<https://apps.apple.com/app/id6780444694>) and requires iOS 26.5 or later. Its source code is
+not public because the application contains non-public third-party components.
 
 After recording, export or download the session directory from the iPhone to a workstation. A typical current session has the following layout:
 
@@ -176,6 +178,15 @@ A visual QA video containing hand skeletons and an image-space wrist trail. It i
 
 A visualization of the estimated camera-relative wrist sequence. It is a diagnostic figure, not ground truth.
 
+### `tools/orientation.py`
+
+Applies the per-episode orientation normalization used for the released frames: it rotates the
+keyframes, transforms the merged 2D annotations, checks the intrinsics against the canvas, and
+writes the `orientation` block that every episode's `camera_baseline.json` carries. The tool reads
+a two-column CSV (`session_id,orientation`) produced with `tools/build_page.py` and
+`tools/example_orientation.csv`; it is the same file shipped as `code/tools/orientation.py` in the
+EmbodiData-Daily v1.0 release package.
+
 ## 5. Scientific scope and coordinate-frame boundary
 
 ### The current public mode is camera-relative
@@ -261,8 +272,8 @@ The first accepted pose uses SQPnP followed by Levenberg--Marquardt refinement; 
 Current geometric gates include:
 
 ```text
-mean reprojection-error rejection > 12 px
-accepted wrist depth             = 0.12–1.5 m
+mean reprojection error above max(6 px, 12 % of hand size)
+accepted wrist depth             = 0.08–2.0 m
 ```
 
 When measured camera calibration is unavailable, the current legacy loader uses documented heuristic intrinsics. This is one reason the exported 3D values are described as **approximate camera-relative estimates**, not ground truth.
@@ -582,31 +593,55 @@ A recommended dataset organization separates raw data, reviewed annotations, der
 
 ```text
 EmbodiData-Daily-v1.0/
-├── participants.tsv
-├── tasks.csv
+├── README.md
+├── LICENSE
+├── CITATION.cff
+├── DATA_DICTIONARY.md
+├── KNOWN_ISSUES.md
+├── checksums.sha256
+├── release_manifest.json
+├── release_qc.json
+├── participants.csv
 ├── environments.csv
-├── master_episode_index.csv
-├── data_dictionary.md
-├── episodes/
-│   └── P01/
-│       └── E000001/
-│           ├── raw/
-│           │   ├── session_video.mov
-│           │   ├── frame_timestamps.jsonl
-│           │   └── motion_samples.jsonl
-│           ├── native_annotations/
-│           │   └── annotations.jsonl
-│           ├── reviewed_annotations/
-│           │   ├── annotations_reviewed.jsonl
-│           │   └── review_log.csv
-│           ├── handtraj/
-│           │   ├── detections.npz
-│           │   ├── hands_camera.csv
-│           │   ├── hands_camera.npz
-│           │   └── camera_baseline.json
-│           └── qc/
-│               └── release_qc.json
-└── checksums.sha256
+├── tasks.csv
+├── episodes.csv
+├── splits/
+│   ├── leave_one_subject_out.json
+│   ├── within_environment_loso.json
+│   ├── leave_one_environment_out.json
+│   └── shared_labels.json
+├── tables/
+│   ├── window_labels.csv
+│   ├── annotations_2d.json
+│   ├── agreement_results.csv
+│   └── ...
+├── features/
+│   ├── window_index.csv
+│   └── ...
+├── code/
+│   ├── embodidata_handtraj/
+│   └── tools/
+└── episodes/
+    └── P01/
+        └── S20260722_171241/
+            ├── manifest.json
+            ├── validation_report.json
+            ├── raw/
+            │   ├── session_video.mov
+            │   ├── frame_timestamps.jsonl
+            │   └── motion_samples.jsonl
+            ├── export/
+            │   ├── annotation.json
+            │   └── annotation_requests.jsonl
+            ├── hand_annotation/
+            │   ├── hands_camera.csv
+            │   ├── hands_camera.npz
+            │   ├── camera_baseline.json
+            │   ├── detections.npz
+            │   ├── overlay_camera.mp4
+            │   └── trajectory_camera.png
+            └── processed/
+                └── keyframes/
 ```
 
 The full participant dataset should normally be hosted in an appropriate scientific data repository. The AIRSEAI code repository should contain the post-processing software, documentation, tests, and only small example/synthetic data that are appropriate for source control.
@@ -615,24 +650,18 @@ The full participant dataset should normally be hosted in an appropriate scienti
 
 ```text
 AIRSEAI-1.0/
+├── LICENSE                     # Apache License 2.0
+├── README.md
+├── docs/
 └── airseai_embodidata/
     ├── README.md
-    ├── LICENSE                    # [TODO: inherit/confirm AIRSEAI license]
-    ├── CITATION.cff              # recommended
-    ├── CHANGELOG.md               # recommended
+    ├── GUIDE.md
     ├── requirements.txt
-    ├── configs/
-    │   ├── legacy_camera_baseline.yaml
-    │   └── user_profile_example.json
-    ├── handtraj/
-    ├── scripts/
-    │   ├── verify_environment.py
-    │   ├── check_legacy_input.py
-    │   ├── run_pipeline.py
-    │   └── inspect_baseline.py
-    ├── tests/
-    ├── examples/                  # small, consent-cleared or synthetic example
-    └── docs/
+    ├── configs/                # YAML configurations and a profile example
+    ├── handtraj/               # pipeline modules
+    ├── scripts/                # run_pipeline.py, verify_environment.py, ...
+    ├── tools/                  # orientation.py, build_page.py, example_orientation.csv
+    └── tests/
 ```
 
 Before the first AIRSEAI release, remove or clearly isolate experimental code paths that are not supported by the public EmbodiData-Daily workflow.
@@ -661,7 +690,8 @@ A `CITATION.cff` file is recommended for the AIRSEAI release.
 
 ## 16. License
 
-**[TODO: confirm the license inherited from or approved for AIRSEAI-1.0 before public release.]**
+The AIRSEAI-1.0 repository is released under the **Apache License, Version 2.0** (see the
+`LICENSE` file at the repository root).
 
 The data license and the software license may be different. Participant-derived datasets must also follow the applicable ethics, consent, privacy, and repository requirements.
 
@@ -677,7 +707,8 @@ Issues and pull requests should describe:
 - relevant warning/error messages;
 - whether the problem is reproducible on the provided example session.
 
-**Maintainer/contact:** **[TODO: add AIRSEAI EmbodiData maintainer and contact details.]**
+**Maintainer/contact:** Shaoshan Liu (Shenzhen Institute of Artificial Intelligence and Robotics
+for Society), <shaoshanliu@cuhk.edu.cn>.
 
 ---
 
